@@ -1,20 +1,73 @@
-/* NIRANJAN FIT service worker. Caches only app files (Cache Storage).
-   Workout data lives in IndexedDB, which this file never touches.
-   To ship an update: change VERSION, redeploy. Users see an "Update now" bar. */
-const VERSION='v1';
-const CACHE='niranjan-fit-'+VERSION;
-const ASSETS=['./','index.html','css/app.css','js/app.js','js/pwa.js','manifest.webmanifest','icons/icon-192.png','icons/icon-512.png','icons/icon-maskable-512.png','icons/apple-touch-icon.png','icons/favicon-32.png'];
-self.addEventListener('install',e=>{
-  e.waitUntil(caches.open(CACHE).then(c=>c.addAll(ASSETS.map(u=>new Request(u,{cache:'reload'})))));
+
+const VERSION = 'niranjan-fit-v2';
+
+const ASSETS = [
+  './',
+  './index.html',
+  './manifest.webmanifest',
+  './app.css',
+  './app.js',
+  './pwa.js',
+  './icon-192.png',
+  './icon-512.png',
+  './icon-maskable-512.png',
+  './apple-touch-icon.png',
+  './favicon-32.png'
+];
+
+const CACHE_NAME = VERSION;
+
+self.addEventListener('install', event => {
+  event.waitUntil(
+    caches.open(CACHE_NAME)
+      .then(cache => cache.addAll(ASSETS))
+      .then(() => self.skipWaiting())
+  );
 });
-self.addEventListener('message',e=>{if(e.data==='SKIP_WAITING')self.skipWaiting()});
-self.addEventListener('activate',e=>{
-  e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k.startsWith('niranjan-fit-')&&k!==CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim()));
+
+self.addEventListener('activate', event => {
+  event.waitUntil(
+    caches.keys()
+      .then(keys =>
+        Promise.all(
+          keys
+            .filter(key => key.startsWith('niranjan-fit-') && key !== CACHE_NAME)
+            .map(key => caches.delete(key))
+        )
+      )
+      .then(() => self.clients.claim())
+  );
 });
-self.addEventListener('fetch',e=>{
-  const r=e.request;if(r.method!=='GET')return;
-  if(new URL(r.url).origin!==location.origin)return;
-  e.respondWith(caches.match(r,{ignoreSearch:true}).then(hit=>hit||fetch(r).then(res=>{
-    if(res&&res.ok){const cp=res.clone();caches.open(CACHE).then(c=>c.put(r,cp))}return res;
-  }).catch(()=>r.mode==='navigate'?caches.match('index.html'):Response.error())));
+
+self.addEventListener('fetch', event => {
+  const request = event.request;
+
+  if (request.method !== 'GET') return;
+
+  const url = new URL(request.url);
+
+  if (url.origin !== self.location.origin) return;
+
+  event.respondWith(
+    caches.match(request).then(cached => {
+      if (cached) return cached;
+
+      return fetch(request).then(response => {
+        if (response.ok) {
+          const copy = response.clone();
+          caches.open(CACHE_NAME).then(cache => {
+            cache.put(request, copy);
+          });
+        }
+        return response;
+      }).catch(() => {
+        if (request.mode === 'navigate') {
+          return caches.match('./index.html');
+        }
+        return new Response('Offline resource unavailable', {
+          status: 503
+        });
+      });
+    })
+  );
 });
