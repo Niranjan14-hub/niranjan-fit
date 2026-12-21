@@ -1,5 +1,5 @@
 
-const VERSION = 'niranjan-fit-v2';
+const VERSION = 'niranjan-fit-v3';
 
 const ASSETS = [
   './',
@@ -70,4 +70,9 @@ self.addEventListener('fetch', event => {
       });
     })
   );
+});
+self.addEventListener('message', event => {
+  if (event.data === 'SKIP_WAITING') {
+    self.skipWaiting();
+  }
 });
